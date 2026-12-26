@@ -83,6 +83,10 @@ void item_pocket::deserialize( const JsonObject &data, item_load_context context
     } else {
         this->settings.clear();
     }
+    if( context != item_load_context::current_state && _saved_type != pocket_type::MAGAZINE &&
+        contents.size() > 1 ) {
+        restack_charge_items( contents, nullptr );
+    }
 }
 
 void item_pocket::favorite_settings::serialize( JsonOut &json ) const

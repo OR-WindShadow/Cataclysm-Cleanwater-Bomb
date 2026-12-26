@@ -4,7 +4,9 @@
 
 // Domain service declarations for item crafting, ownership, flags, spoilage, and degradation operations.
 
+#include <cstddef>
 #include <cstdint>
+#include <list>
 #include <optional>
 #include <set>
 #include <string>
@@ -12,6 +14,7 @@
 #include <vector>
 
 #include "domains/systems/calendar.h"
+#include "domains/systems/colony.h"
 #include "domains/systems/color.h"
 #include "domains/systems/coordinates.h"
 #include "core/item_fwd.h"
@@ -72,6 +75,15 @@ bool display_stacked_with( const item &item_self, const item &rhs, bool check_co
 bool same_snapshot( const item &item_self, const item &rhs, int depth = 0, int maxdepth = 999 );
 bool can_combine( const item &item_self, const item &rhs );
 bool merge_charges( item &item_self, const item &rhs );
+/**
+ * Merge compatible counted-by-charges stacks in place, preserving the first
+ * stack's position and order.  The vector overload can be limited to a tail
+ * beginning at @p begin so generated item batches stay scoped.
+ */
+void restack_stackable_items( std::vector<item> &items );
+void restack_stackable_items( std::vector<item> &items, std::size_t begin );
+void restack_stackable_items( std::list<item> &items );
+void restack_stackable_items( cata::colony<item> &items );
 float calc_hourly_rotpoints_at_temp( const item &item_self, const units::temperature &temp );
 void calc_rot( item &item_self, units::temperature temp, float spoil_modifier,
                const time_duration &time_delta );

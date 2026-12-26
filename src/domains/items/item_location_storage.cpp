@@ -176,7 +176,7 @@ class item_location::impl::item_on_map : public item_location::impl
                 return item_location();
             }
             map &here = cur.world()->current_map();
-            item &split = here.add_item( cur.pos_bub(), std::move( obj ) );
+            item &split = here.add_item_no_stack( cur.pos_bub(), std::move( obj ) );
             if( split.is_null() ) {
                 target()->charges += qty;
                 return item_location();

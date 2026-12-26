@@ -317,22 +317,8 @@ void load_submap_items( const JsonValue &jv, submap &sm, maptile_soa &m )
                 sm.set_finite_liquid( p, std::min( stored, terrain.liquid_source_count.second ) );
             }
         }
-        // Merge stackable items that older saves stored as separate entries.
-        auto &items_here = m.itm[p.x()][p.y()];
-        for( auto outer = items_here.begin(); outer != items_here.end(); ++outer ) {
-            if( !ccb::domains::items::is_stackable( *( outer ) ) ) {
-                continue;
-            }
-            auto inner = outer;
-            ++inner;
-            while( inner != items_here.end() ) {
-                if( ccb::domains::items::merge_charges( *( outer ), *inner ) ) {
-                    inner = items_here.erase( inner );
-                } else {
-                    ++inner;
-                }
-            }
-        }
+        // Restack stackable items that older saves stored as separate entries.
+        ccb::domains::items::restack_stackable_items( m.itm[p.x()][p.y()] );
         for( item &it : m.itm[p.x()][p.y()] ) {
             ccb::domains::items::bind_item_world( it, jv.world() );
             if( it.is_emissive() ) {

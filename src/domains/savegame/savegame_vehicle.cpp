@@ -16,6 +16,7 @@
 #include "domains/npc/faction.h"
 #include "domains/items/inventory.h"
 #include "domains/items/itype.h"
+#include "domains/items/item_crafting_ops.h"
 #include "domains/npc/npc.h"
 #include "domains/map/point.h"
 #include "domains/map/tileray.h"
@@ -110,6 +111,9 @@ void vehicle_part::deserialize( const JsonObject &data )
     data.read( "salvageable", salvageable );
     ccb::internal::savegame_split::split_loaded_stackable_container_contents( tools );
     ccb::internal::savegame_split::split_loaded_stackable_container_contents( salvageable );
+    ccb::domains::items::restack_stackable_items( items );
+    ccb::domains::items::restack_stackable_items( tools );
+    ccb::domains::items::restack_stackable_items( salvageable );
     data.read( "target_first_x", target.first.x() );
     data.read( "target_first_y", target.first.y() );
     data.read( "target_first_z", target.first.z() );

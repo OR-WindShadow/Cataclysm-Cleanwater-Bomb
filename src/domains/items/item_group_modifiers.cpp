@@ -525,9 +525,8 @@ std::size_t Item_group::create( Item_spawn_data::ItemList &list,
                                 const ccb::sim::WorldRuntime *world ) const
 {
     std::size_t prev_list_size = list.size();
-    const bool safe_bulk = container_item.has_value() || rec.size() == 1;
     if( type == G_COLLECTION ) {
-        const bool allow_bulk = safe_bulk && ( items.size() == 1 || !container_item.has_value() );
+        const bool allow_bulk = items.size() == 1 || !container_item.has_value();
         for( const auto &elem : items ) {
             if( !( flags & spawn_flags::maximized ) &&
                 ccb::sim::random::range( world, 0, 99 ) >= elem->get_probability( false ) ) {
@@ -545,19 +544,16 @@ std::size_t Item_group::create( Item_spawn_data::ItemList &list,
         }
     } else if( type == G_DISTRIBUTION ) {
         if( const Item_spawn_data *elem = pick_distribution_entry( world ) ) {
-            if( safe_bulk ) {
-                if( const auto *sc = dynamic_cast<const Single_item_creator *>( elem );
-                    sc != nullptr && sc->type == Single_item_creator::S_ITEM ) {
-                    ccb::internal::item_group_split::create_single_item_entry(
-                        *sc, list, birthday, rec, flags, true, world );
-                } else {
-                    elem->create( list, birthday, rec, flags, world );
-                }
+            if( const auto *sc = dynamic_cast<const Single_item_creator *>( elem );
+                sc != nullptr && sc->type == Single_item_creator::S_ITEM ) {
+                ccb::internal::item_group_split::create_single_item_entry(
+                    *sc, list, birthday, rec, flags, true, world );
             } else {
                 elem->create( list, birthday, rec, flags, world );
             }
         }
     }
+    ccb::domains::items::restack_stackable_items( list, prev_list_size );
     const std::size_t items_created = list.size() - prev_list_size;
     ccb::internal::item_group_split::put_into_container( list, items_created, container_item,
             container_item_variant, sealed, birthday,

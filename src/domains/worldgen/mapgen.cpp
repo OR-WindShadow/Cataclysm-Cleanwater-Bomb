@@ -20,6 +20,7 @@
 #include "sim/scripting/domain_script_port.h"
 #include "domains/map/map.h"
 #include "domains/map/map_extras.h"
+#include "domains/map/map_items_ops.h"
 #include "domains/map/map_lazy_z.h"
 #include "domains/map/map_scale_constants.h"
 #include "domains/map/mapbuffer.h"
@@ -411,6 +412,14 @@ void generate_omt_level(
         apply_mapgen_extras_and_spawns( m, p, gridz, terrain_type, dat );
         if( run_post_process ) {
             apply_mapgen_post_process( m, p, gridz, dat, save_results );
+        }
+        for( int gridx = 0; gridx <= 1; ++gridx ) {
+            for( int gridy = 0; gridy <= 1; ++gridy ) {
+                if( submap *const sm = m.getsubmap(
+                        m.get_nonant( tripoint_rel_sm( gridx, gridy, gridz ) ) ) ) {
+                    ccb::domains::maps::restack_submap_items( *sm );
+                }
+            }
         }
     }
     if( probe.enabled ) {

@@ -414,6 +414,7 @@ std::size_t create_single_item_entry( const Single_item_creator &creator,
                                                   world ) );
         }
     }
+    ccb::domains::items::restack_stackable_items( list, prev_list_size );
     const std::size_t items_created = list.size() - prev_list_size;
     put_into_container( list, items_created, creator.container_item, creator.container_item_variant,
                         creator.sealed, birthday, creator.on_overflow, creator.context(), world );

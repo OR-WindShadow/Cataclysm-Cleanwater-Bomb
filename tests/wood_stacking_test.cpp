@@ -21,6 +21,7 @@
 #include "domains/systems/type_id.h"
 #include "domains/systems/units.h"
 #include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_group.h"
 
 static const faction_id faction_free_merchants( "free_merchants" );
 static const faction_id faction_your_followers( "your_followers" );
@@ -28,6 +29,50 @@ static const itype_id itype_2x4( "2x4" );
 static const itype_id itype_splinter( "splinter" );
 static const itype_id itype_stick( "stick" );
 static const itype_id itype_stick_long( "stick_long" );
+
+TEST_CASE( "map_add_item_stacks_stackable_items", "[item][map][stacking]" )
+{
+    clear_avatar();
+    clear_map_without_vision();
+    map &here = get_map();
+    const tripoint_bub_ms pos = get_avatar().pos_bub();
+
+    item first( itype_2x4 );
+    REQUIRE( first.count_by_charges() );
+    first.charges = 3;
+    REQUIRE_FALSE( here.add_item( pos, first ).is_null() );
+    item second( itype_2x4 );
+    second.charges = 2;
+    REQUIRE_FALSE( here.add_item( pos, second ).is_null() );
+
+    const map_stack stacked = here.i_at( pos );
+    REQUIRE( stacked.size() == 1 );
+    CHECK( stacked.begin()->charges == 5 );
+
+    item copies( itype_2x4 );
+    copies.charges = 1;
+    REQUIRE_FALSE( here.add_item( pos, copies, 4 ).is_null() );
+    REQUIRE( stacked.size() == 1 );
+    CHECK( stacked.begin()->charges == 9 );
+
+    item separated( itype_2x4 );
+    separated.charges = 7;
+    REQUIRE_FALSE( here.add_item_no_stack( pos, separated ).is_null() );
+    CHECK( stacked.size() == 2 );
+}
+
+TEST_CASE( "item_group_generation_stacks_stackable_entries", "[item][item_group][stacking]" )
+{
+    Item_group group( Item_group::G_COLLECTION, 100, 0, 0, "test_stackable_generation" );
+    group.add_item_entry( itype_2x4, 100 );
+    group.add_item_entry( itype_2x4, 100 );
+    Item_spawn_data::ItemList list;
+    Item_spawn_data::RecursionList recursion;
+    group.create( list, calendar::turn_zero, recursion, spawn_flags::none, nullptr );
+    REQUIRE( list.size() == 1 );
+    CHECK( list.front().typeId() == itype_2x4 );
+    CHECK( list.front().charges == 2 );
+}
 
 TEST_CASE( "legacy_wood_pieces_stack_without_losing_material", "[item][save][wood_stacking]" )
 {

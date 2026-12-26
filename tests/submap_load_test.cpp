@@ -353,6 +353,82 @@ static std::string submap_item_ss(
     "  \"computers\": [ ]\n"
     "}\n"
 );
+static std::string submap_stacked_items_ss(
+    "{\n"
+    "  \"version\": 32,\n"
+    "  \"coordinates\": [ 0, 0, 0 ],\n"
+    "  \"turn_last_touched\": 0,\n"
+    "  \"temperature\": 0,\n"
+    "  \"terrain\": [ [ \"t_dirt\", 144 ] ],\n"
+    "  \"radiation\": [ 0, 144 ],\n"
+    "  \"furniture\": [ ],\n"
+    "  \"items\": [\n"
+    "    0, 0, [\n"
+    "      {\n"
+    "        \"typeid\": \"2x4\",\n"
+    "        \"charges\": 3,\n"
+    "        \"bday\": 39316447,\n"
+    "        \"relic_data\": null\n"
+    "      },\n"
+    "      {\n"
+    "        \"typeid\": \"2x4\",\n"
+    "        \"charges\": 4,\n"
+    "        \"bday\": 39316447,\n"
+    "        \"relic_data\": null\n"
+    "      },\n"
+    "      {\n"
+    "        \"typeid\": \"9mm\",\n"
+    "        \"charges\": 5,\n"
+    "        \"bday\": 39316447,\n"
+    "        \"relic_data\": null\n"
+    "      },\n"
+    "      {\n"
+    "        \"typeid\": \"9mm\",\n"
+    "        \"charges\": 6,\n"
+    "        \"bday\": 39316447,\n"
+    "        \"relic_data\": null\n"
+    "      }\n"
+    "    ],\n"
+    "    0, 11, [\n"
+    "      {\n"
+    "        \"typeid\": \"box_small\",\n"
+    "        \"bday\": 39316447,\n"
+    "        \"relic_data\": null,\n"
+    "        \"contents\": {\n"
+    "          \"contents\": [\n"
+    "            {\n"
+    "              \"pocket_type\": 0,\n"
+    "              \"contents\": [\n"
+    "                {\n"
+    "                  \"typeid\": \"nail\",\n"
+    "                  \"charges\": 2,\n"
+    "                  \"bday\": 39316447,\n"
+    "                  \"relic_data\": null\n"
+    "                },\n"
+    "                {\n"
+    "                  \"typeid\": \"nail\",\n"
+    "                  \"charges\": 3,\n"
+    "                  \"bday\": 39316447,\n"
+    "                  \"relic_data\": null\n"
+    "                }\n"
+    "              ],\n"
+    "              \"_sealed\": false\n"
+    "            }\n"
+    "          ]\n"
+    "        }\n"
+    "      }\n"
+    "    ]\n"
+    "  ],\n"
+    "  \"traps\": [ ],\n"
+    "  \"fields\": [ ],\n"
+    "  \"cosmetics\": [ ],\n"
+    "  \"spawns\": [ ],\n"
+    "  \"vehicles\": [ ],\n"
+    "  \"partial_constructions\": [ ],\n"
+    "  \"computers\": [ ]\n"
+    "}\n"
+);
+
 static std::string submap_field_ss(
     "{\n"
     "  \"version\": 32,\n"
@@ -1237,6 +1313,38 @@ TEST_CASE( "submap_item_load", "[submap][load]" )
             CHECK( sm.get_items( tested ).empty() );
         }
     }
+}
+
+TEST_CASE( "submap_item_load_restacks_stackable_items", "[submap][load][stacking]" )
+{
+    static const JsonValue stacked_items = json_loader::from_string( submap_stacked_items_ss );
+    submap sm;
+    load_from_jsin( sm, stacked_items );
+    submap_checks checks;
+    checks.items = false;
+    REQUIRE( is_normal_submap( sm, checks ) );
+
+    const cata::colony<item> &items_here = sm.get_items( corner_ne );
+    int wood = 0;
+    int ammo = 0;
+    for( const item &it : items_here ) {
+        if( it.typeId() == itype_id( "2x4" ) ) {
+            wood += it.charges;
+        } else if( it.typeId() == itype_id( "9mm" ) ) {
+            ammo += it.charges;
+        }
+    }
+    CHECK( items_here.size() == 2 );
+    CHECK( wood == 7 );
+    CHECK( ammo == 11 );
+
+    const cata::colony<item> &container_items = sm.get_items( corner_se );
+    REQUIRE( container_items.size() == 1 );
+    CHECK( container_items.begin()->typeId() == itype_id( "box_small" ) );
+    const std::list<const item *> contents = container_items.begin()->all_items_top();
+    REQUIRE( contents.size() == 1 );
+    CHECK( contents.front()->typeId() == itype_id( "nail" ) );
+    CHECK( contents.front()->charges == 5 );
 }
 
 TEST_CASE( "submap_field_load", "[submap][load]" )

@@ -1,4 +1,6 @@
 #include "map_internal.h"
+#include <cstdint>
+#include <utility>
 #include "domains/map/map_lazy_z.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
@@ -96,8 +98,7 @@ bool place_charge_slice_on_tile( map &map_self, const tripoint_bub_ms &e, item &
     }
     if( placed == nullptr ) {
         ccb::domains::maps::support_dirty( map_self, e );
-        int one = 1;
-        placed = &map_self.add_item( e, slice, one );
+        placed = &map_self.add_item_no_stack( e, slice );
     }
     if( placed != nullptr && !placed->is_null() ) {
         obj.charges -= qty;
@@ -327,16 +328,22 @@ item &map::add_item( const tripoint_bub_ms &p, item new_item, int copies )
     return add_item_impl( p, std::move( new_item ), copies, false );
 }
 
+item &map::add_item_no_stack( const tripoint_bub_ms &p, item new_item )
+{
+    return add_item_impl( p, std::move( new_item ), 1, false, true, false );
+}
+
 
 item &ccb::domains::maps::add_item_unprocessed( map &map_self,  const tripoint_bub_ms &p,
         item new_item, bool retain_liquid )
 {
-    return map_self.add_item_impl( p, std::move( new_item ), 1, retain_liquid, false );
+    return map_self.add_item_impl( p, std::move( new_item ), 1, retain_liquid, false, false );
 }
 
 
 item &map::add_item_impl( const tripoint_bub_ms &p, item new_item, int copies,
-                          bool allow_liquid_on_swimmable, bool process_item )
+                          bool allow_liquid_on_swimmable, bool process_item,
+                          bool allow_stacking )
 {
     if( item_is_blacklisted( new_item.typeId() ) ) {
         return null_item_reference();
@@ -402,18 +409,40 @@ item &map::add_item_impl( const tripoint_bub_ms &p, item new_item, int copies,
 
     current_submap->ensure_nonuniform();
     ccb::domains::maps::invalidate_max_populated_zlev( *this,  p.z() );
+    ccb::domains::items::bind_item_world( new_item, world() );
+
+    cata::colony<item> &tile_items = current_submap->get_items( l );
+    if( allow_stacking && !new_item.is_null() && new_item.count_by_charges() ) {
+        if( copies > 1 ) {
+            const std::int64_t total_charges =
+                static_cast<std::int64_t>( new_item.charges ) * copies;
+            if( new_item.charges >= item::INFINITE_CHARGES / 2 ||
+                total_charges >= item::INFINITE_CHARGES / 2 ) {
+                new_item.charges = item::INFINITE_CHARGES;
+            } else {
+                new_item.charges = static_cast<int>( total_charges );
+            }
+            copies = 1;
+        }
+        for( item &existing : tile_items ) {
+            if( existing.type != new_item.type ) {
+                continue;
+            }
+            if( ccb::domains::items::merge_charges( existing, new_item ) ) {
+                return existing;
+            }
+        }
+    }
 
     current_submap->update_lum_add( l, new_item );
     if( new_item.is_emissive() ) {
         ccb::domains::maps::set_lightmap_cache_dirty( *this,  p.z() );
     }
 
-    ccb::domains::items::bind_item_world( new_item, world() );
-
     // Transfer the original identity into the map; only additional copies are new items.
-    const map_stack::iterator new_pos = current_submap->get_items( l ).insert( std::move( new_item ) );
+    const map_stack::iterator new_pos = tile_items.insert( std::move( new_item ) );
     while( --copies > 0 ) {
-        current_submap->get_items( l ).insert( *new_pos );
+        tile_items.insert( *new_pos );
     }
 
     if( current_submap->active_items.add( *new_pos, l ) ) {
@@ -430,6 +459,23 @@ item &map::add_item_impl( const tripoint_bub_ms &p, item new_item, int copies,
     }
 
     return *new_pos;
+}
+
+
+void ccb::domains::maps::restack_submap_items( submap &sm )
+{
+    if( sm.is_uniform() ) {
+        return;
+    }
+    for( int x = 0; x < SEEX; ++x ) {
+        for( int y = 0; y < SEEY; ++y ) {
+            const point_sm_ms p( x, y );
+            if( std::as_const( sm ).get_items( p ).size() <= 1 ) {
+                continue;
+            }
+            ccb::domains::items::restack_stackable_items( sm.get_items( p ) );
+        }
+    }
 }
 
 

@@ -732,6 +732,93 @@ bool ccb::domains::items::same_snapshot( const item &item_self, const item &rhs,
     return same_contents_snapshot( item_self.get_contents(), rhs.get_contents(), depth, maxdepth );
 }
 
+namespace
+{
+
+struct restack_bucket {
+    const itype *type;
+    std::vector<item *> representatives;
+};
+
+class stack_restacker
+{
+    private:
+        std::vector<restack_bucket> buckets;
+    public:
+        bool merge_into_existing( item &candidate ) {
+            if( candidate.is_null() || !candidate.count_by_charges() ) {
+                return false;
+            }
+            for( restack_bucket &bucket : buckets ) {
+                if( bucket.type != candidate.type ) {
+                    continue;
+                }
+                for( item *const representative : bucket.representatives ) {
+                    if( ccb::domains::items::merge_charges( *representative, candidate ) ) {
+                        return true;
+                    }
+                }
+                bucket.representatives.push_back( &candidate );
+                return false;
+            }
+            buckets.push_back( { candidate.type, { &candidate } } );
+            return false;
+        }
+};
+
+template<typename Container>
+void restack_stackable_iterable( Container &items )
+{
+    if( items.size() <= 1 ) {
+        return;
+    }
+    stack_restacker restacker;
+    for( auto it = items.begin(); it != items.end(); ) {
+        if( restacker.merge_into_existing( *it ) ) {
+            it = items.erase( it );
+        } else {
+            ++it;
+        }
+    }
+}
+
+} // namespace
+
+void ccb::domains::items::restack_stackable_items( std::vector<item> &items )
+{
+    restack_stackable_items( items, 0 );
+}
+
+void ccb::domains::items::restack_stackable_items( std::vector<item> &items,
+        const std::size_t begin )
+{
+    if( begin >= items.size() || items.size() - begin <= 1 ) {
+        return;
+    }
+    stack_restacker restacker;
+    std::size_t kept = begin;
+    for( std::size_t i = begin; i < items.size(); ++i ) {
+        if( kept != i ) {
+            items[kept] = std::move( items[i] );
+        }
+        if( restacker.merge_into_existing( items[kept] ) ) {
+            continue;
+        }
+        ++kept;
+    }
+    items.resize( kept );
+}
+
+void ccb::domains::items::restack_stackable_items( std::list<item> &items )
+{
+    restack_stackable_iterable( items );
+}
+
+void ccb::domains::items::restack_stackable_items( cata::colony<item> &items )
+{
+    restack_stackable_iterable( items );
+}
+
 bool ccb::domains::items::merge_charges( item &item_self,  const item &rhs )
 {
     // Display grouping may round damage and ignore crafting components, but

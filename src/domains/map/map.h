@@ -303,6 +303,7 @@ class map
                                    bool overflow = true );
         item &add_item( const tripoint_bub_ms &p, item new_item, int copies );
         item &add_item( const tripoint_bub_ms &p, item new_item );
+        item &add_item_no_stack( const tripoint_bub_ms &p, item new_item );
         std::list<item> use_amount_square( const tripoint_bub_ms &p, const itype_id &type, int &quantity,
                                            const std::function<bool( const item & )> &filter = return_true<item> );
         std::list<item> use_amount( const tripoint_bub_ms &origin, int range, const itype_id &type,
@@ -459,7 +460,8 @@ class map
         void on_unload( const tripoint_rel_sm &loc );
         void copy_grid( const tripoint_rel_sm &to, const tripoint_rel_sm &from );
         item &add_item_impl( const tripoint_bub_ms &p, item new_item, int copies,
-                             bool allow_liquid_on_swimmable, bool process_item = true );
+                             bool allow_liquid_on_swimmable, bool process_item = true,
+                             bool allow_stacking = true );
         void set_abs_sub( const tripoint_abs_sm &p );
         field &get_field( const tripoint_bub_ms &p );
         submap *getsubmap( size_t grididx );
